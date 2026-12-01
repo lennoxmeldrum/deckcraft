@@ -94,7 +94,12 @@ impl SlideApp {
         let Platform { mut install, host, settings: location, intake, audio_out, control, frame, at_exit } = platform;
         install.jobs = Some(host.jobs_shared().clone());
         let fonts = ui_fonts().ui_language(host.language_code());
-        embed::install(ctx, install, &fonts)?;
+        match embed::install(ctx, install, &fonts) {
+            // A host that shows other craft apps in the same window (WordCell) installed the runtime
+            // already: this app's fonts go over it, and the rest is the host's.
+            Err(craft::ui::runtime::InstallError::AlreadyInstalled) => drop(fonts.install(ctx)),
+            installed => drop(installed?),
+        }
         host.clone().install(ctx);
 
         let mut options = craft::settings::OpenOptions::<crate::settings::DeckSettings>::new(location);
