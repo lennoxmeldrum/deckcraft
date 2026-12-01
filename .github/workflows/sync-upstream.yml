@@ -1,5 +1,6 @@
 # WordCell: keep this fork's main a mirror of storytold/deckcraft and merge it into wordcell daily
-# (see WORDCELL.md). A merge that conflicts with WordCell's patches opens one issue instead.
+# (see WORDCELL.md). A merge that conflicts with WordCell's patches fails the run and opens one
+# issue on lennoxmeldrum/wordcell (forks have no issues of their own).
 # Needs the WORDCELL_BOT_TOKEN secret: a fine-grained token with Contents, Workflows and Issues
 # write on lennoxmeldrum/deckcraft and lennoxmeldrum/wordcell (GITHUB_TOKEN can't push commits that
 # touch .github/workflows, which upstream merges often do).
@@ -45,25 +46,49 @@ jobs:
           git config user.name "wordcell-bot"
           git config user.email "wordcell-bot@users.noreply.github.com"
           before=$(git rev-parse HEAD)
-          if git merge --no-edit upstream/main; then
-            echo "ok=true" >> "$GITHUB_OUTPUT"
-            [ "$(git rev-parse HEAD)" != "$before" ] && echo "moved=true" >> "$GITHUB_OUTPUT" || true
-          else
+          try_merge() {
+            if git merge --no-edit upstream/main; then return 0; fi
             git diff --name-only --diff-filter=U > conflicts.txt
             git merge --abort
-            echo "ok=false" >> "$GITHUB_OUTPUT"
+            return 1
+          }
+          ok=false
+          if try_merge; then
+            ok=true
+          else
+            # "WordCell compat:" commits only bridge this fork to the newer craft-libs or egui that
+            # another app in WordCell pins. Once upstream makes that change itself, its version wins:
+            # revert the compat commits that touch the conflicting files and merge again.
+            reverted=0
+            for c in $(git log --no-merges --format=%H --grep '^WordCell compat:' upstream/main..HEAD); do
+              if git show --format= --name-only "$c" | grep -qxF -f conflicts.txt; then
+                if git revert --no-edit "$c"; then reverted=$((reverted + 1)); else git revert --abort; reverted=0; break; fi
+              fi
+            done
+            if [ "$reverted" -gt 0 ] && try_merge; then
+              ok=true
+              echo "::notice::Reverted $reverted WordCell compat commit(s): upstream made the change itself."
+            else
+              git reset --hard "$before"
+            fi
           fi
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+          if [ "$ok" = true ] && [ "$(git rev-parse HEAD)" != "$before" ]; then echo "moved=true" >> "$GITHUB_OUTPUT"; fi
       - name: Push
         if: steps.merge.outputs.ok == 'true' && steps.merge.outputs.moved == 'true'
         run: git push origin wordcell
-      - name: Report a conflict (once)
+      - name: Report a conflict (once) and fail
         if: steps.merge.outputs.ok == 'false'
+        env: { GH_REPO: lennoxmeldrum/wordcell }
         run: |
-          if [ "$(gh issue list --label upstream-conflict --state open --json number --jq length)" = "0" ]; then
+          title="Upstream merge conflict in the deckcraft fork"
+          if [ "$(gh issue list --label upstream-conflict --state open --search "\"$title\" in:title" --json number --jq length)" = "0" ]; then
             gh label create upstream-conflict --color D93F0B --force
-            { echo "Merging storytold/deckcraft main into wordcell conflicts in:"; echo; sed 's/^/- /' conflicts.txt; echo; echo "Resolve locally: git fetch upstream && git merge upstream/main, keep WordCell's patches (WORDCELL.md), push."; } > body.md
-            gh issue create --label upstream-conflict --title "Upstream merge conflict" --body-file body.md
+            { echo "Merging storytold/deckcraft main into lennoxmeldrum/deckcraft's wordcell branch conflicts in:"; echo; sed 's/^/- /' conflicts.txt; echo; echo "Resolve locally: git fetch upstream && git merge upstream/main, keep WordCell's patches (WORDCELL.md), push."; } > body.md
+            gh issue create --label upstream-conflict --title "$title" --body-file body.md
           fi
+          echo "::error::storytold/deckcraft main conflicts with WordCell's patches: $(tr '\n' ' ' < conflicts.txt)"
+          exit 1
       - name: Tell WordCell to pick it up
         if: steps.merge.outputs.moved == 'true'
         run: gh api repos/lennoxmeldrum/wordcell/dispatches -f event_type=upstream-moved
