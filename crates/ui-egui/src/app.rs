@@ -391,6 +391,24 @@ impl SlideApp {
         if !Self::root_viewport_admitted(ctx) {
             return;
         }
+        self.background_work(ctx);
+        // Exit work must finish before the platform quits inside this callback.
+        embed::logic(ctx, || {
+            let decision = self.close_decision();
+            if decision == embed::CloseDecision::Close {
+                self.leave();
+            }
+            decision
+        });
+    }
+
+    /// [`SlideApp::logic`] without the root window's close path: for a host that runs its own,
+    /// because the window holds more than this app (WordCell). The host asks
+    /// [`SlideApp::close_decision`] itself, and calls [`SlideApp::leave`] when the window closes.
+    pub fn background_work(&mut self, ctx: &egui::Context) {
+        if !Self::root_viewport_admitted(ctx) {
+            return;
+        }
         self.tick_hidden_show(ctx, web_time::Instant::now());
         if WindowHost::of(ctx).injected_idle() {
             self.drain_intake(ctx);
@@ -401,14 +419,6 @@ impl SlideApp {
         }
         self.autosave_if_due(ctx);
         self.tick_media_clock(ctx);
-        // Exit work must finish before the platform quits inside this callback.
-        embed::logic(ctx, || {
-            let decision = self.close_decision();
-            if decision == embed::CloseDecision::Close {
-                self.leave();
-            }
-            decision
-        });
     }
 
     /// Lays out the title, ribbon, status and document, or the one active full-window page.
