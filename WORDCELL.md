@@ -15,6 +15,20 @@ own commit and is meant to be offered upstream; when upstream has it, drop it he
 DeckCraft needs nothing else to be hosted: the rest of its `Session` API is public, and `SlideApp`
 draws one window (plus Presenter View and View › New Window, which open windows of their own).
 
+## Compat commits
+
+WordCell builds all three apps against one craft-libs and one egui commit, the newest any of them
+pins (its `scripts/sync_upstream.py`), because they share one egui context and one craft-ui runtime.
+When this app's upstream pins an older one, a few lines need the newer API. Each such fix is a
+commit whose subject starts `WordCell compat:`; it is not for upstream, and goes (by itself, see
+below) once upstream moves to that commit. With them this branch no longer builds alone: check it
+with WordCell's `scripts/check_compat.py --forks <folder of the clones>`.
+
+| # | Change | For |
+|---|---|---|
+| C1 | Charts take deleted axes and legend entries from the file's own XML, so an unedited chart is saved as it was | craft-libs 476e89ca (WordCraft's, 7 Dec 2026) |
+| C2 | The unsaved-changes question is opened as a `HostedUnsavedChangesDialog` | craft-libs 476e89ca (WordCraft's, 7 Dec 2026) |
+
 Upstream's own workflows are disabled in this fork (Actions › each workflow › Disable): they need
 storytold's secrets and shared actions. Only `sync-upstream.yml` runs: daily, it mirrors upstream
 `main` and merges it into `wordcell`. When the merge conflicts only with a compat commit (below),
