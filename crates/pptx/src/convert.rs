@@ -1294,7 +1294,7 @@ fn chart_to(c: &dm_chart::Chart) -> cd_chart::Chart {
         legend_entries: c
             .legend_entries
             .iter()
-            .map(|e| cd_chart::LegendEntry { idx: e.idx, size: e.size, bold: e.bold, color: e.color.as_ref().map(color_ref_to) })
+            .map(|e| cd_chart::LegendEntry { idx: e.idx, size: e.size, bold: e.bold, color: e.color.as_ref().map(color_ref_to), ..Default::default() })
             .collect(),
         text_size: c.text_size,
         title_size: c.title_size,
@@ -1333,6 +1333,9 @@ fn chart_to(c: &dm_chart::Chart) -> cd_chart::Chart {
         data_table: None,
         first_slice_angle: 0,
         pivot_source: None,
+        y_deleted: false,
+        cat_hidden: false,
+        cat_deleted: false,
         raw: c.raw.clone(),
         verbatim: c.verbatim,
         kept: chart_kept_to(&c.kept),
@@ -1346,6 +1349,14 @@ fn chart_to(c: &dm_chart::Chart) -> cd_chart::Chart {
         out.data_table = parsed.data_table;
         out.first_slice_angle = parsed.first_slice_angle;
         out.pivot_source = parsed.pivot_source;
+        // The model has no deleted axes or legend entries yet: they come from the file, or the
+        // writer would take an unedited chart for an edited one and rebuild it without them.
+        out.y_deleted = parsed.y_deleted && c.y_hidden;
+        out.cat_hidden = parsed.cat_hidden;
+        out.cat_deleted = parsed.cat_deleted;
+        for dst in &mut out.legend_entries {
+            dst.deleted = parsed.legend_entries.iter().any(|e| e.idx == dst.idx && e.deleted);
+        }
         for (dst, src) in out.series.iter_mut().zip(parsed.series) {
             dst.refs = src.refs;
         }
