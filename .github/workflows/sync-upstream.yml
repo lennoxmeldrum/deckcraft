@@ -1,4 +1,4 @@
-# WordCell: keep this fork's main a mirror of storytold/deckcraft and merge it into wordcell daily
+# WordCell: keep this fork's main a mirror of storytold/deckcraft and merge it into wordcell on demand
 # (see WORDCELL.md). A merge that conflicts with WordCell's patches fails the run and opens one
 # issue on lennoxmeldrum/wordcell (forks have no issues of their own).
 # Needs the WORDCELL_BOT_TOKEN secret: a fine-grained token with Contents, Workflows and Issues
@@ -6,13 +6,12 @@
 # touch .github/workflows, which upstream merges often do).
 name: Sync upstream
 on:
-  schedule: [{ cron: "17 4 * * *" }]
   workflow_dispatch:
 permissions: { contents: write, issues: write }
 concurrency: { group: sync-upstream, cancel-in-progress: false }
 jobs:
   token:
-    # Until the WORDCELL_BOT_TOKEN secret exists, skip quietly instead of failing every day.
+    # Until the WORDCELL_BOT_TOKEN secret exists, skip the manual run quietly.
     runs-on: ubuntu-latest
     outputs: { ok: "${{ steps.t.outputs.ok }}" }
     steps:
@@ -89,6 +88,3 @@ jobs:
           fi
           echo "::error::storytold/deckcraft main conflicts with WordCell's patches: $(tr '\n' ' ' < conflicts.txt)"
           exit 1
-      - name: Tell WordCell to pick it up
-        if: steps.merge.outputs.moved == 'true'
-        run: gh api repos/lennoxmeldrum/wordcell/dispatches -f event_type=upstream-moved
