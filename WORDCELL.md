@@ -30,8 +30,8 @@ with WordCell's `scripts/check_compat.py --forks <folder of the clones>`.
 | C2 | The unsaved-changes question is opened as a `HostedUnsavedChangesDialog` | craft-libs 476e89ca (WordCraft's, 7 Dec 2026) |
 
 Upstream's own workflows are disabled in this fork (Actions › each workflow › Disable): they need
-storytold's secrets and shared actions. Only `sync-upstream.yml` runs: daily, it mirrors upstream
-`main` and merges it into `wordcell`. When the merge conflicts only with a compat commit (below),
+storytold's secrets and shared actions. Run `sync-upstream.yml` manually as the first step of WordCell’s monthly update. It mirrors upstream
+`main` and merges it into `wordcell`; there is no scheduled run. When the merge conflicts only with a compat commit (below),
 upstream has made that change itself: the sync reverts the compat commit and merges again. Any
 other conflict fails the run and opens one issue on lennoxmeldrum/wordcell (forks have no issues).
 It needs a `WORDCELL_BOT_TOKEN` secret; see that file's header.
